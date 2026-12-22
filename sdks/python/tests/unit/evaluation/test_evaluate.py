@@ -2561,6 +2561,7 @@ def test_evaluate__flakiness_scorer__flags_the_flipping_item_or_fails_with_one_t
     rate = scores["equals_metric_flaky_item_rate"]
     assert rate.value == 0.5
     assert rate.metadata["items"] == 2
+    assert rate.metadata["flaky_item_ids"] == ["flaky-item"]
     # The flaky item scores 1, 0, 1 across its trials; the stable one adds 0.
     assert scores["equals_metric_trial_std"].value == pytest.approx(
         (1 / math.sqrt(3)) / 2

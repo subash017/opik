@@ -49,7 +49,8 @@ def flakiness(
     trials. Failed and non-finite scores are left out, and so are items with
     fewer than two usable trials; with no item left, both scores are failed.
     A trial whose metric returned several scores under the name counts once,
-    with their mean.
+    with their mean. The ids of the items that both passed and failed are in
+    ``metadata["flaky_item_ids"]``.
     """
     _validate(metric_name, threshold)
     rate_name = f"{metric_name}_flaky_item_rate"
@@ -59,17 +60,23 @@ def flakiness(
         test_results: List["test_result.TestResult"],
     ) -> List[score_result.ScoreResult]:
         item_values = _item_scores.values_by_item(test_results, metric_name)
-        repeated = [values for values in item_values.values() if len(values) > 1]
+        repeated = {
+            item_id: values
+            for item_id, values in item_values.items()
+            if len(values) > 1
+        }
         skipped = len(item_values) - len(repeated)
 
-        flaky = sum(
-            1
-            for values in repeated
+        flaky_item_ids = [
+            item_id
+            for item_id, values in repeated.items()
             if len({value >= threshold for value in values}) > 1
-        )
+        ]
+        flaky = len(flaky_item_ids)
         metadata = {
             "items": len(repeated),
             "flaky_items": flaky,
+            "flaky_item_ids": flaky_item_ids,
             "skipped_items": skipped,
             "threshold": threshold,
         }
@@ -97,7 +104,9 @@ def flakiness(
             ),
             score_result.ScoreResult(
                 name=std_name,
-                value=statistics.fmean(statistics.stdev(values) for values in repeated),
+                value=statistics.fmean(
+                    statistics.stdev(values) for values in repeated.values()
+                ),
                 reason=f"Mean per-item standard deviation of {metric_name!r} "
                 f"across trials, over {len(repeated)} items",
                 metadata=metadata,

@@ -87,6 +87,19 @@ def test_flakiness__threshold__decides_pass_and_fail(threshold, expected_rate):
     assert scores["equals_metric_flaky_item_rate"].value == expected_rate
 
 
+def test_flakiness__some_items_flip__metadata_lists_their_ids_in_run_order():
+    scorer = consistency.flakiness(metric_name="equals_metric")
+    results = _trials(
+        {"z": [1, 0], "stable": [1, 1], "always-wrong": [0, 0], "a": [0, 1], "one": [1]}
+    )
+
+    scores = scorer(results)
+
+    for score in scores:
+        assert score.metadata["flaky_item_ids"] == ["z", "a"]
+        assert score.metadata["flaky_items"] == 2
+
+
 def test_flakiness__failed_and_non_finite_scores__left_out():
     scorer = consistency.flakiness(metric_name="equals_metric")
     results = [
@@ -167,7 +180,13 @@ def test_flakiness__no_item_with_two_trials__both_scores_failed_and_warned(caplo
     assert scores[0].reason in caplog.text
     assert all(
         score.metadata
-        == {"items": 0, "flaky_items": 0, "skipped_items": 2, "threshold": 0.5}
+        == {
+            "items": 0,
+            "flaky_items": 0,
+            "flaky_item_ids": [],
+            "skipped_items": 2,
+            "threshold": 0.5,
+        }
         for score in scores
     )
 
